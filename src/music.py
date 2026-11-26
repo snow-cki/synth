@@ -5,19 +5,32 @@ import numpy as np
 import os
 
 # happy birthday song
-# start_beat, midi_note, duration_beats
 score = [
-    (0, 60, 0.5), (0.5, 60, 0.5),
-    (1, 62, 1), (2, 60, 1), (3, 65, 1), (4, 64, 2),
-
-    (6, 60, 0.5), (6.5, 60, 0.5),
-    (7, 62, 1), (8, 60, 1), (9, 67, 1), (10, 65, 2),
-
-    (12, 60, 0.5), (12.5, 60, 0.5),
-    (13, 72, 1), (14, 69, 1), (15, 65, 1), (16, 64, 1), (17, 62, 1),
-
-    (18, 70, 0.5), (18.5, 70, 0.5),
-    (19, 69, 1), (20, 65, 1), (21, 67, 1), (22, 65, 2),
+    {"start": 0, "midi": 60, "duration": 0.5},
+    {"start": 0.5, "midi": 60, "duration": 0.5},
+    {"start": 1, "midi": 62, "duration": 1},
+    {"start": 2, "midi": 60, "duration": 1},
+    {"start": 3, "midi": 65, "duration": 1},
+    {"start": 4, "midi": 64, "duration": 2},
+    {"start": 6, "midi": 60, "duration": 0.5},
+    {"start": 6.5, "midi": 60, "duration": 0.5},
+    {"start": 7, "midi": 62, "duration": 1},
+    {"start": 8, "midi": 60, "duration": 1},
+    {"start": 9, "midi": 67, "duration": 1},
+    {"start": 10, "midi": 65, "duration": 2},
+    {"start": 12, "midi": 60, "duration": 0.5},
+    {"start": 12.5, "midi": 60, "duration": 0.5},
+    {"start": 13, "midi": 72, "duration": 1},
+    {"start": 14, "midi": 69, "duration": 1},
+    {"start": 15, "midi": 65, "duration": 1},
+    {"start": 16, "midi": 64, "duration": 1},
+    {"start": 17, "midi": 62, "duration": 1},
+    {"start": 18, "midi": 70, "duration": 0.5},
+    {"start": 18.5, "midi": 70, "duration": 0.5},
+    {"start": 19, "midi": 69, "duration": 1},
+    {"start": 20, "midi": 65, "duration": 1},
+    {"start": 21, "midi": 67, "duration": 1},
+    {"start": 22, "midi": 65, "duration": 2},
 ]
 
 def save_score(score, bpm, outpath):
@@ -52,13 +65,14 @@ def render(score, bpm, sample_rate):
             sample_rate: something like a framerate? but for music? how finely to measure the sound
     """
     # 1
-    piece_length = max([start + duration for (start, note, duration) in score])
+    piece_length = max([beat['start'] + beat['duration'] for beat in score])
     # 2
     snapshot_count = beat_to_seconds(piece_length, bpm) * sample_rate
     #3
     final_score = np.zeros(int(snapshot_count))
 
-    for (start, note, duration) in score:
+    for beat in score:
+        start, note, duration = beat["start"], beat["midi"], beat["duration"]
         slice_start = int(beat_to_seconds(start, bpm) * sample_rate)
         slice_end = int(slice_start + beat_to_seconds(duration, bpm) * sample_rate)
         n = slice_end - slice_start
@@ -69,6 +83,6 @@ def render(score, bpm, sample_rate):
 
     final_score_bytes = np.astype(final_score * 32767, np.int16).tobytes()
     save_score(score, bpm, 'web/score.json')
-    return write_wav(final_score_bytes, '../arrival.wav', sample_rate)
+    return write_wav(final_score_bytes, 'output/happy_bday.wav', sample_rate)
 
 render(score, 120, 44100)

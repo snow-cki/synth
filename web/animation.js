@@ -12,24 +12,43 @@ const boxWidth = 1200
 const boxHeight = 400
 const beatWidth = 20
 const bitHeight = 4
-
-// console.log(score)
+const midiRange = [36,84]
+const beatsCap = 50 // how many beats we want to show at a time
+console.log(score)
 //initial render
 
+const scaleTime = d3.scaleLinear()
+.domain([0, beatsCap])
+.range([0, boxWidth]);
+
+// podaje midi, dostaje Y
+// domain - to co podaje
+// range 0 to co dostaje
+const scaleMidi = d3.scaleLinear()
+.domain(midiRange)
+.range([0, boxHeight]);
+
+d3.select("#timeline")
+    .style("border", "1px solid red");
+
+
 function renderBeats(score, visible=true){
-    for (const [startBeat, midiNote, durationBeats] of score){
+    for (const {start, midi, duration} of score){
         d3.select("#timeline")
         .append("rect")
-        .attr("x", startBeat * beatWidth)
-        .attr("y", boxHeight - (midiNote * bitHeight)) //needs inversing, as y gets higher when position gets lower
-        .attr('width', 0) // 40px = 1 beat
+        .attr("x", scaleTime(start))
+        .attr("y", scaleMidi(midi)) 
+        .attr('width', 0)
         .attr('height', bitHeight)
         .attr("fill", "steelblue")
         .attr('opacity', visible ? 1 : 0)
-        .attr("data-beat", startBeat)
-        .attr("data-midi", midiNote)
-        .attr("data-duration", durationBeats)
+        .attr("data-beat", start)
+        .attr("data-midi", midi)
+        .attr("data-duration", duration)
     }
+}
+function clearTimeline(){
+    d3.selectAll("#timeline rect").remove()
 }
 function updateBeatOpacity(currentBeat){
     d3.selectAll("#timeline rect")
@@ -41,7 +60,7 @@ function updateBeatOpacity(currentBeat){
             d3.select(this)
                 .transition()
                 .duration(60 / bpm * 1000 * this.getAttribute('data-duration'))
-                .attr("width", +beatWidth)
+                .attr("width", +beatWidth * this.getAttribute('data-duration'))
         }
     })
 }
@@ -52,6 +71,11 @@ audio.addEventListener("timeupdate", () => {
     const currentBeat = audio.currentTime * bpm / 60
     updateBeatOpacity(currentBeat)
 })
+
+audio.addEventListener('ended', () => {
+    clearTimeline();
+    renderBeats(score, false);
+});
 
 // console.log(score)
 // d3.select("#timeline")
