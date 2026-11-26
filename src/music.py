@@ -1,9 +1,10 @@
 
+import json
 import wave
 import numpy as np
 import os
 
-# should be happy birthday?
+# happy birthday song
 # start_beat, midi_note, duration_beats
 score = [
     (0, 60, 0.5), (0.5, 60, 0.5),
@@ -19,6 +20,13 @@ score = [
     (19, 69, 1), (20, 65, 1), (21, 67, 1), (22, 65, 2),
 ]
 
+def save_score(score, bpm, outpath):
+    with open(os.path.join(os.getcwd(), outpath), 'w') as outfile:
+        json.dump({
+            'score': score,
+            'bpm': bpm
+        }, outfile)
+
 def midi_to_hz(midi_value):
     return 440 * pow(2, (midi_value - 69) / 12)
 
@@ -27,7 +35,7 @@ def beat_to_seconds(beat, bpm):
     return beat / bpm * 60
 
 def write_wav(bytes, path, sample_rate):
-    with wave.open(os.path.join(__file__, path) , 'wb') as wav:
+    with wave.open(os.path.join(os.getcwd(), path) , 'wb') as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(sample_rate)
@@ -60,6 +68,7 @@ def render(score, bpm, sample_rate):
         final_score[int(slice_start):int(slice_end)] = score_slice
 
     final_score_bytes = np.astype(final_score * 32767, np.int16).tobytes()
+    save_score(score, bpm, 'web/score.json')
     return write_wav(final_score_bytes, '../arrival.wav', sample_rate)
 
 render(score, 120, 44100)

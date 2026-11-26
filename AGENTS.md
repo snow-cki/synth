@@ -49,8 +49,9 @@ The current goal is an MVP: one hardcoded monophonic piece, a simple browser pag
 synth/
   src/
     __init__.py
-    music.py      # score, pitch, time, render, write_wav
-    server.py     # HTTP only
+    music.py      # score, pitch, time, render, write_wav, score <-> JSON
+  web/            # hand-written static frontend (HTML, JS)
+  output/         # generated files: score.json, arrival.wav. Not committed.
   test/
     test_*.py
 ```
@@ -67,13 +68,26 @@ synth/
 - Tests import the library and never reimplement its formulas. They do not open sockets or play audio.
 - Add `conftest.py` only when two or more test modules share a fixture.
 
+## Frontend and backend
+
+- Design for interactivity from the start. The browser draws the timeline and will own the score once editing exists. Python owns the music: validation, render, and WAV output.
+- The server is stateless: whatever the browser needs is in the request. Localhost only for now.
+- The score travels as JSON: `{"bpm": 120, "notes": [{"start": 0, "midi": 55, "duration": 1}, ...]}`. Python converts to and from the `(start_beat, midi_note, duration_beats)` tuples at the edge.
+- For now there is no API. A Python step writes `output/score.json` and `output/arrival.wav`. Any static file server serves `web/` and `output/` (for example `python -m http.server`). Opening the page from `file://` does not work, because browsers block `fetch` there.
+- Later the file step becomes two routes with the same payloads: `GET /api/score` and `POST /api/render` (score in, `audio/wav` out).
+- Validation lives in Python as a pure function: no overlapping notes, no negative beats, MIDI in `0..127`.
+- Beat to x and MIDI to y mapping lives in the browser, written once and easy to invert, so dragging can convert pixels back to beats and notes.
+
 ## Browser page
 
-- Served at `http://127.0.0.1:8000/`.
-- An SVG timeline is generated in Python from the same score as the audio, so the picture and the sound cannot drift apart.
+- Served from `http://127.0.0.1:8000/`.
+- An SVG timeline is drawn in the browser from `score.json`.
 - Each note is a `<circle>` with `data-beat` and `data-midi` attributes. These are the stable hooks for future browser tests.
-- A Play button controls an `<audio>` element that points at `/arrival.wav`. A status element shows `ready` or `playing`.
+- A Play button controls an `<audio>` element for `arrival.wav`. A status element shows `ready` or `playing`.
+- A playhead follows `audio.currentTime`.
+- The frontend uses d3 v7 (ES module import from a CDN) for scales, shapes, and later dragging.
+- Timeline: x is time in beats, y is pitch in MIDI numbers. Scales are fixed, so notes already drawn never move or rescale as time passes. The whole score stays on screen. If the score is longer than the window (a fixed number of beats), the view shows only the most recent window instead of shrinking everything.
 
 ## Later
 
-Browser tests with Playwright, a coverage run, ruff, and CI. Not part of the MVP.
+Drag to edit, the render route, save and load, Playwright browser tests, a coverage run, ruff, and CI.

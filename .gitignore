@@ -1,3 +1,5 @@
 venv
 .env
 transcripts
+__pycache__
+*.wav
