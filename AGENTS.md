@@ -7,12 +7,16 @@
 - Give hints, pointers to docs, and reviews of their code. When stuck, show the smallest fragment that unblocks them and explain it.
 - Full help is welcome on music theory, math, design, testing strategy, and Python concepts. Explain music terms from zero, with concrete numbers.
 - Point out bugs and better idioms, and explain why.
+- If the developer has to correct the agent twice on the same or similar mistake, turn that correction into an explicit rule in this file and follow it from then on.
+- Instructions for the next coding step must be concrete: what to change, where, what to type conceptually, and how to verify. No vague “solid steps” or abstract outlines when they are mid-implementation.
 
 ## Goal
 
-A tool that places frequencies on a timeline and plays synth and retro music. Long term: draggable voices, voices driven by math functions `f(beat)`, multiple voices, scales, waveforms, save and load.
+A generative multi-voice frequency visualizer and synth in the style of `output/example.mp4` (Arrival-like): black strands on white, tips at a fixed "now" column with Hz labels, history trailing left, voices that hold pitch then S-curve to new targets, audio as stacked sustained oscillators. Reference analysis lives under `output/example_analysis/`.
 
-The current goal is an MVP: one hardcoded monophonic piece, a simple browser page, and a Play button. No editing in the UI yet.
+Long term: editable targets, math-driven voices `f(t)`, save/load, scales, more waveforms.
+
+Learning scaffolds (Happy Birthday square-wave, piano-roll rects, single Catmull-Rom melody trail) are practice only — they are not the end visual or sound model.
 
 ## Pitch
 
@@ -78,16 +82,24 @@ synth/
 - Validation lives in Python as a pure function: no overlapping notes, no negative beats, MIDI in `0..127`.
 - Beat to x and MIDI to y mapping lives in the browser, written once and easy to invert, so dragging can convert pixels back to beats and notes.
 
+## Target visual / sound (from example.mp4)
+
+- Up to N voices (example uses 13). Each voice is a continuous frequency over time.
+- **X = time**, scrolling window: tips stay near a fixed screen column ("now"); history extends left. Old history leaves the left edge.
+- **Y = pitch** (MIDI / log-frequency). Horizontal run = hold; S-curve = glide to a new target (ease, not Catmull-Rom through a melody).
+- Tips are dots + Hz labels. Strands split/merge when voices leave or enter unison.
+- HUD: MIDI→Hz formula, voice count, timecode, frame, chord name, Σf, f_max/f_min, seed.
+- Sound: sum of sustained voices, pitch follows the same targets as the strands. Not monophonic square-wave plucks.
+- Sound must be musical, not bare identical oscillators. Prefer soft waveforms (e.g. sine/triangle), pitches in a listenable register (example unison is ~MIDI 80 / ~830 Hz, not sub-100 Hz drones), gentle amp envelopes (no clicks), and slight per-voice detune when stacked in unison so 13 voices sound rich instead of one louder harsh tone.
+- Music model: chord / target sets over time (and seed), not a single Happy Birthday note list — that song was a learning piece only.
+
 ## Browser page
 
 - Served from `http://127.0.0.1:8000/`.
-- An SVG timeline is drawn in the browser from `score.json`.
-- Each note is a `<circle>` with `data-beat` and `data-midi` attributes. These are the stable hooks for future browser tests.
-- A Play button controls an `<audio>` element for `arrival.wav`. A status element shows `ready` or `playing`.
-- A playhead follows `audio.currentTime`.
-- The frontend uses d3 v7 (ES module import from a CDN) for scales, shapes, and later dragging.
-- Timeline: x is time in beats, y is pitch in MIDI numbers. Scales are fixed, so notes already drawn never move or rescale as time passes. The whole score stays on screen. If the score is longer than the window (a fixed number of beats), the view shows only the most recent window instead of shrinking everything.
+- SVG + d3 v7 for scales and paths.
+- Play controls audio (or live Web Audio later); motion driven by time.
+- Stable hooks: voice paths / tips with `data-voice` and frequency or MIDI attributes for tests.
 
 ## Later
 
-Drag to edit, the render route, save and load, Playwright browser tests, a coverage run, ruff, and CI.
+Multiple voices / fan of curves, drag to edit, the render route, save and load, Playwright browser tests, a coverage run, ruff, and CI.

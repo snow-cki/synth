@@ -1,7 +1,5 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
-const {score, bpm} = await d3.json("./score.json")
-
 // midi has a range of 0 - 127, but whole range is rarely used. AI suggests comfortable ranges:
 // 21-108 -> full piano range
 // 36-84 -> most of the melodies will fit inside
@@ -10,16 +8,16 @@ const {score, bpm} = await d3.json("./score.json")
 // 84 - 36 gives 48 possible notes
 const boxWidth = 1200
 const boxHeight = 400
-const beatWidth = 20
-const bitHeight = 4
 const midiRange = [36,84]
-const beatsCap = 50 // how many beats we want to show at a time
-console.log(score)
-//initial render
+const tipX = boxWidth * 0.72;
+const midi = 80;
+const windowSeconds = 5;
+let samples = []
+const start = performance.now()
 
 const scaleTime = d3.scaleLinear()
-.domain([0, beatsCap])
-.range([0, boxWidth]);
+.domain([start - windowSeconds, start])
+.range([0, tipX]);
 
 // podaje midi, dostaje Y
 // domain - to co podaje
@@ -31,81 +29,45 @@ const scaleMidi = d3.scaleLinear()
 d3.select("#timeline")
     .style("border", "1px solid red");
 
+const line = d3.line()
+  .x(d => scaleTime(d['t']))
+  .y(d => scaleMidi(d['midi']))
+  .curve(d3.curveCatmullRom.alpha(0.5))
 
-function renderBeats(score, visible=true){
-    for (const {start, midi, duration} of score){
-        d3.select("#timeline")
-        .append("rect")
-        .attr("x", scaleTime(start))
-        .attr("y", scaleMidi(midi)) 
-        .attr('width', 0)
-        .attr('height', bitHeight)
-        .attr("fill", "steelblue")
-        .attr('opacity', visible ? 1 : 0)
-        .attr("data-beat", start)
-        .attr("data-midi", midi)
-        .attr("data-duration", duration)
-    }
+const circle = d3.select('#timeline') 
+.append("circle")
+.attr("r", 4)
+.attr('cx', tipX)
+.attr("fill", "black")
+
+const path = d3.select("#timeline")
+  .append("path")
+  .attr("fill", "none")
+  .attr("stroke", "black")
+  .attr("stroke-width", 2)
+
+
+
+function tick() {
+    const now = (performance.now() - start) / 1000
+    const newPoint ={t: now, midi}
+    samples.push(newPoint)
+    samples = samples.filter(sample => sample.t >= now - windowSeconds)
+    circle.attr('cy', scaleMidi(newPoint.midi))
+    path.attr("d", samples.length >= 2 ? line(samples) : null)
+    scaleTime.domain([now - windowSeconds, now])
+    requestAnimationFrame(tick)  // schedule the next frame
 }
-function clearTimeline(){
-    d3.selectAll("#timeline rect").remove()
-}
-function updateBeatOpacity(currentBeat){
-    d3.selectAll("#timeline rect")
-    .attr("opacity", function () {
-        return +this.getAttribute("data-beat") <= currentBeat ? 1 : 0
-    })
-    .each(function () {
-        if(+this.getAttribute("data-beat") <= currentBeat && +this.getAttribute('width') === 0){
-            d3.select(this)
-                .transition()
-                .duration(60 / bpm * 1000 * this.getAttribute('data-duration'))
-                .attr("width", +beatWidth * this.getAttribute('data-duration'))
-        }
-    })
-}
-renderBeats(score, false)
+
+
 const audio = document.querySelector("audio")
 
-audio.addEventListener("timeupdate", () => {
-    const currentBeat = audio.currentTime * bpm / 60
-    updateBeatOpacity(currentBeat)
+audio.addEventListener("play", () => {
+    requestAnimationFrame(tick) 
 })
 
 audio.addEventListener('ended', () => {
-    clearTimeline();
-    renderBeats(score, false);
+    samples = []
 });
 
-// console.log(score)
-// d3.select("#timeline")
-//     .append("rect")
-//     .attr("x", 20)
-//     .attr("y", 20)
-//     .attr("width", 60)
-//     .attr("height", 60)
-//     .attr("fill", "steelblue")
-
-// function animate(){
-//     d3.select('#timeline rect')
-//         .transition().duration(1000).attr('x', 120)
-//         .transition().duration(1000).attr('x', 0)
-//         .on("end", animate)
-// }
-
-// animate()
-
-// const makeLine = d3.line();
-
-// const points = [
-//     [20, 20],
-//     [40, 500],
-//     [60, 0]
-// ];
-
-// const pathData = makeLine(points);
-
-// d3.select("#timeline")
-// .append("path")
-// .attr('d', pathData)
-// .attr("stroke", "steelblue")
+ // start the loop

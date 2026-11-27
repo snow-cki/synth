@@ -3,3 +3,4 @@ venv
 transcripts
 __pycache__
 *.wav
+output
