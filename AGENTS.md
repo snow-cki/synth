@@ -76,11 +76,24 @@ synth/
 
 - Design for interactivity from the start. The browser draws the timeline and will own the score once editing exists. Python owns the music: validation, render, and WAV output.
 - The server is stateless: whatever the browser needs is in the request. Localhost only for now.
-- The score travels as JSON: `{"bpm": 120, "notes": [{"start": 0, "midi": 55, "duration": 1}, ...]}`. Python converts to and from the `(start_beat, midi_note, duration_beats)` tuples at the edge.
-- For now there is no API. A Python step writes `output/score.json` and `output/arrival.wav`. Any static file server serves `web/` and `output/` (for example `python -m http.server`). Opening the page from `file://` does not work, because browsers block `fetch` there.
-- Later the file step becomes two routes with the same payloads: `GET /api/score` and `POST /api/render` (score in, `audio/wav` out).
-- Validation lives in Python as a pure function: no overlapping notes, no negative beats, MIDI in `0..127`.
-- Beat to x and MIDI to y mapping lives in the browser, written once and easy to invert, so dragging can convert pixels back to beats and notes.
+- **Canonical piece format (fan model)** is voice-target events, written by Python and read by the browser (and by Python render). Happy Birthday `notes: [{start,midi,duration}]` was a learning format only.
+- Fan JSON shape (the **piece document** — one format for hand-authored and seed-generated):
+  ```json
+  {
+    "voiceCount": 13,
+    "seed": null,
+    "events": [
+      { "t": 0, "targets": [80, 80, ...], "glide": 0, "chord": "unison G#5" },
+      { "t": 3, "targets": [75, 72, ...], "glide": 1.5, "chord": "Dbmaj9" }
+    ]
+  }
+  ```
+  `targets.length === voiceCount`. Times `t` are **seconds** from piece start. `glide` is seconds to S-curve from the previous targets to these ones (`0` = instant). `seed` is optional metadata: `null` / omitted if written by hand; set when produced by `generate(seed)`.
+- **Two authors, one IR:** `generate(seed) -> piece` and a hand-edited piece file both produce the same schema. Downstream (`midi_at`, WAV render, browser) only accepts a piece document — never calls the PRNG.
+- Shared pure function on both sides (same math): `midi_at(events, voiceIndex, timeSec) -> float` using the latest event with `event.t <= time` and smoothstep over `glide` from the previous event’s target. Python owns the reference implementation + tests; JS mirrors it.
+- For now there is no API. Python writes `web/score.json` (or `output/`) and a WAV. Static file server serves them. Later: `GET /api/score`, `POST /api/render`.
+- Validation in Python: `voiceCount` matches every `targets` length, times non-decreasing, MIDI in `0..127`, `glide >= 0`.
+- Beat/pixel mapping stays in the browser. Pitch timebase for the fan is **seconds**, not beats (bpm optional later for HUD).
 
 ## Target visual / sound (from example.mp4)
 
