@@ -6,8 +6,8 @@ import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 // 48-72 -> narrow, but should be enough for first pass
 
 // 84 - 36 gives 48 possible notes
-const boxWidth = 1200
-const boxHeight = 400
+const boxWidth = 1280
+const boxHeight = 720
 const midiRange = [36,84]
 const tipX = boxWidth * 0.72;
 const windowSeconds = 5;
@@ -32,13 +32,26 @@ function midi_to_hz(midi_value){
     return 440 * Math.pow(2, (midi_value - 69) / 12)
 }
 
+function dedupVoiceLabels(voices){
+    const voicesSrtd = [...voices].sort((a, b) => a.getLabelY() - b.getLabelY())
+    const minDistance = 10;
+    let lastLabelY = -Infinity;
+    for (const voice of voicesSrtd){
+        if((voice.getLabelY() - lastLabelY < minDistance)){
+            voice.textLabel.text("")
+        } else {
+            lastLabelY = voice.getLabelY();
+        }
+    }
+}
+
 class Voice{
     constructor(id){
         this.id = id;
         this.line = d3.line()
             .x(d => scaleTime(d['t']))
             .y(d => scaleMidi(d['midi']))
-            .curve(d3.curveLinear)
+            .curve(d3.curveMonotoneX)
         this.path = d3.select("#timeline")
             .append("path")
             .attr("fill", "none")
@@ -57,7 +70,7 @@ class Voice{
             .attr("text-anchor", "start")
             .attr("dominant-baseline", "middle")
             .attr("font-size", 11)
-            .attr("font-family", "monospace")
+            .attr("font-family", 'Jost')
             .attr("data-voice", id)
         this.samples = []
     }
@@ -76,7 +89,7 @@ class Voice{
     moveTip(sample){
         this.tip.attr('cy', scaleMidi(sample.midi))
         this.textLabel.attr("y", scaleMidi(sample.midi))
-        this.textLabel.text( d3.format(".1f")(midi_to_hz(sample.midi)))
+        this.textLabel.text( `${d3.format(".1f")(midi_to_hz(sample.midi))} Hz` )
     }
 
     tick(newSample){
@@ -89,6 +102,10 @@ class Voice{
     clear(){
         this.samples = []
         this.path.attr("d", null)
+    }
+
+    getLabelY(){
+        return parseFloat(this.textLabel.attr("y"))
     }
 }
 
@@ -133,6 +150,7 @@ function tick() {
         const newSample = { t: now, midi: midiAt(score.events, i, now) }
         voice.tick(newSample)
     })
+    dedupVoiceLabels(voices)
     requestAnimationFrame(tick)
 }
 
