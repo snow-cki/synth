@@ -3,6 +3,7 @@ import json
 import wave
 import numpy as np
 import os
+import argparse
 
 
 def clamp01(t):
@@ -134,12 +135,17 @@ def render(score, sample_rate=44100):
     # return write_wav(final_score_bytes, 'output/arrival.wav', sample_rate)
 score = None
 if __name__ == "__main__":
-    with open(os.path.join(os.getcwd(), 'src/score.json'), 'r') as f:
+    parser = argparse.ArgumentParser(description="Render a piece to WAV")
+    parser.add_argument("--piece", default='src/score.json', help="path to the piece JSON")
+    parser.add_argument("--out", default="output/arrival.wav", help="where to write the WAV")
+    args = parser.parse_args()
+
+    with open(os.path.join(os.getcwd(), args.piece), 'r') as f:
         score = json.load(f) 
     validate_score(score)
     voices = render(score)
     voice_bytes = np.astype(voices * 32767 / score['voiceCount'] * 0.3, np.int16).tobytes()
-    write_wav(voice_bytes, 'output/arrival.wav', 44100)
+    write_wav(voice_bytes, args.out, 44100)
     # print(len(result))
     # print(result[0])
     # print(result[-1])

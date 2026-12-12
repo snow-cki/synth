@@ -13,6 +13,10 @@ const tipX = boxWidth * 0.72;
 const windowSeconds = 5;
 const paddingY = 200;
 const score = await d3.json('score.json');
+let frameId = null
+
+const formatMinutes = d3.format("02d")
+const formatSeconds = d3.format("02d")
 
 const scaleTime = d3.scaleLinear()
 .domain([0- windowSeconds, 0])
@@ -27,6 +31,12 @@ const scaleMidi = d3.scaleLinear()
 
 d3.select("#timeline")
     .style("border", "1px solid red");
+
+const timerLabel = d3.select("#timeline").append("text").attr('x', 20).attr('y', 20)
+            .attr("text-anchor", "start")
+            .attr("dominant-baseline", "middle")
+            .attr("font-size", 11)
+            .attr("font-family", 'Jost')
 
 function midi_to_hz(midi_value){
     return 440 * Math.pow(2, (midi_value - 69) / 12)
@@ -151,6 +161,9 @@ function tick() {
         voice.tick(newSample)
     })
     dedupVoiceLabels(voices)
+    const minutes = Math.floor(now / 60)
+    const seconds = Math.floor(now % 60)
+    timerLabel.text(`${formatMinutes(minutes)}:${formatSeconds(seconds)}`)
     requestAnimationFrame(tick)
 }
 
@@ -158,11 +171,18 @@ function tick() {
 const audio = document.querySelector("audio")
 
 audio.addEventListener("playing", () => {
-    requestAnimationFrame(tick) 
+    if(!frameId){
+        frameId = requestAnimationFrame(tick) 
+    }
+})
+
+audio.addEventListener("pause", () => {
+    cancelAnimationFrame(frameId)
+    frameId = null
 })
 
 audio.addEventListener('ended', () => {
-    voices.forEach(voice => voice.clear())
+    voices.forEach(voice => voice.clear());
+    cancelAnimationFrame(frameId)
+    frameId = null
 });
-
- // start the loop
